@@ -2,22 +2,11 @@
 //  Model.swift
 //  PostReader
 //
-//  Created by Ярослав on 16.11.2026.
+//  created by Ярослав on 16.11.2026
 //
 
 import Foundation
 
-
-enum GetJSONResult: Error {
-    case fileNotFound
-    case emptyInputForURL
-    case emptyDataForSave
-
-    case loadError(Error)
-    case decodingError(Error)
-    case good([ourModel])
-    case anotherError
-}
 
 struct ourModel: Identifiable, Codable {
     let userId: Int
@@ -28,96 +17,23 @@ struct ourModel: Identifiable, Codable {
 
 
 
-func loadJSON(whereWeGet: URL) throws -> [ourModel] {
-    let data: Data
-    
-    do {
-        data = try Data(contentsOf: whereWeGet)                                     // пытаемся грузануть дату
-    } catch let error as CocoaError where error.code == .fileReadNoSuchFile {       // если файла пока нет(код ошибки говорит об этом) - то пуст м создаем
-        let newArrayOfModels: [ourModel] = []
-        return newArrayOfModels
-    } catch {
-        throw GetJSONResult.loadError(error)
-    }
-    
-    if data.isEmpty {
-        throw GetJSONResult.emptyInputForURL
-    }
-    
-    do {
-        let decoder = JSONDecoder()
-        return try decoder.decode([ourModel].self, from: data)
-    } catch {
-        throw GetJSONResult.decodingError(error)
-    }
-}
+let url = URL(string: "https://jsonplaceholder.typicode.com/posts")         // creating a URL with URL(string: ...) returns URL?
 
-
-let url = URL(
-    fileURLWithPath: "/Users/aroslav/Documents/projects_swift/PostReader/PostReader/array.json"
-)
-
-func program() -> GetJSONResult {
+func program(currentURL: URL) async throws {
     do {
-        var array = try loadJSON(whereWeGet: url)
-        return GetJSONResult.good(array)
-    } catch {
+        let posts = try await loadPosts(from: currentURL)
+        
+        print ("our Posts - \(posts)")
+    } catch let error as NetworkError  {                                    // use separate catch clauses to handle different error types
         switch error {
-        
-        case GetJSONResult.fileNotFound:
-            return GetJSONResult.fileNotFound
+            case .transport(let originalError):
+                print("Error - transport")
             
-        case GetJSONResult.emptyDataForSave:
-            return GetJSONResult.emptyDataForSave
-        
-        case GetJSONResult.emptyInputForURL:
-            return GetJSONResult.emptyInputForURL
-        
-        case GetJSONResult.decodingError(let cause):                           // есть ошибки декодирования - мы разбираем случ-какие они могут быть
-            switch cause {
-                case DecodingError.typeMismatch(_, _):
-                print("Несоответствие типов")
-
-                case DecodingError.dataCorrupted(let context):                                      // context = сведения об ошибке
-                print("Некорректные данные: \(context.debugDescription)")
-
-                default:
-                print("Другая причина: \(cause)")
-            }
-            return GetJSONResult.decodingError(cause)
-        default:
-            return GetJSONResult.anotherError
+            case .badStatusCode(let code):
+                print("Error - badStatusCode - \(code)")
+            
+            case .decoding(let originalError):
+                print("Error - decoding")
         }
     }
 }
-
-
-func start() {
-    let returned = program()
-    
-    switch returned {
-    
-    case .fileNotFound:
-        print("we can't find file")
-    
-    case .emptyInputForURL:
-        print("input for URL is empty")
-    
-    case .emptyDataForSave:
-        print("emptyDataForSave")
-    
-    case .loadError(let error):
-        print("we have loadError - \(error)")
-    
-    case .decodingError(let error):
-        print("we have decodingError - \(error)")
-    
-    case .good(let array):
-        print("окей")
-    
-    case .anotherError:
-        print("we don't know this type of error")
-    }
-}
-
-

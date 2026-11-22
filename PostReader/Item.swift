@@ -2,7 +2,7 @@
 //  Item.swift
 //  PostReader
 //
-//  Created by Ярослав on 16.11.2026.
+//  created by Ярослав on 16.11.2026
 //
 
 import Foundation

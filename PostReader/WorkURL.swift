@@ -11,6 +11,7 @@ enum NetworkError: Error {
     case transport(Error)
     case badStatusCode(Int)
     case decoding(Error)
+    case noURL
 }
 
 // transport can wrap errors thrown by URLSession or errors created explicitly

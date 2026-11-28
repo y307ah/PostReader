@@ -15,5 +15,23 @@ struct ourModel: Identifiable, Codable {
     var body: String
 }
 
+@MainActor
+func findTasksByName(searchName: String, currentArray: [ourModel]) -> [ourModel] {
+    var searching = searchName.trimmingCharacters(in: .whitespacesAndNewlines)
+    
+    var answerArray: [ourModel] = []
+    
+    for currentModel in currentArray {
+        if searching != "" {
+            if currentModel.title.localizedCaseInsensitiveContains(searching) {
+                answerArray.append(currentModel)
+            }
+        } else {
+            return currentArray
+        }
+    }
+    return answerArray
+}
+
 
 let url = URL(string: "https://jsonplaceholder.typicode.com/posts")         // creating a URL with URL(string: ...) returns URL?

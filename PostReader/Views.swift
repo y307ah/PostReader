@@ -2,30 +2,30 @@ import Foundation
 import SwiftUI
 
 
-// Повторные нажатия не создают параллельную пачку запросов. Нужен один владелец загруженного списка; детали не держат независимо синхронизируемую копию всей ленты.
-
-
-// Поиск по заголовку локальный, без учёта регистра, крайние пробелы игнорируются. Пустой запрос показывает весь загруженный список; нет совпадений — отдельное сообщение. Ввод текста не вызывает сеть, строка поиска сохраняется при явной перезагрузке.
-
-
-
 struct ListView: View {
     @Binding var posts: [ourModel]
     
+    @Binding var searchName: String
+    
     var body: some View {
+        
+        var finalArray = findTasksByName(searchName: searchName, currentArray: posts)
+        
         NavigationStack {
-            List(posts) { currentPost in
-                if posts.count == 0 {
-                    ViewOfZeroPosts()
-                } else {
+            if posts.count == 0 {
+                ViewOfZeroPosts(text: "we have 0 tasks")
+            } else if finalArray.isEmpty {
+                ViewOfZeroPosts(text: "we have 0 matches")
+            } else {
+                List(finalArray) { currentPost in
                     NavigationLink {
                         InfoViewOfPost(post: currentPost)
                     } label: {
                         PresentationViewOfPost(post: currentPost)
                     }
                 }
+                .navigationTitle("our posts")
             }
-            .navigationTitle("our posts")
         }
     }
 }
@@ -34,6 +34,8 @@ struct HeaderView: View {
     @State private var arrayOfModels: [ourModel] = []
     @State private var message: String? = nil
     @State private var isLoading: Bool = false
+    
+    @State private var searchName = ""
     
 
     var body: some View {
@@ -55,23 +57,23 @@ struct HeaderView: View {
                     // we use several catches (1 - for error like NetworkError) (2 - for another type errors) because an error of any type might be thrown
                 } catch let error as NetworkError  {
                     
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled else { return }             // need to use before changes in all of change-functions
                     
                     switch error {
-                        case .transport(let originalError):
-                        message = "our error - transport - \(originalError)"
+                        case .transport:
+                        message = "Couldn't connect to the server. Please try again."
     
                         case .badStatusCode(let code):
-                        message = "our error - badCode - \(code)"
+                        message = "The server couldn't load the posts (HTTP \(code)). Please try again."
     
-                        case .decoding(let originalError):
-                        message = "our error - decoding - \(originalError)"
+                        case .decoding:
+                        message = "Couldn't process the server data. Please try again."
                         
                         case .noURL:
-                        message = "our error - we have not URL"
+                        message = "The server address is missing or invalid."
                     }
                 } catch {
-                    message = "we have another error"
+                    message = "Something went wrong. Please try again."
                 }
             }
         if isLoading {
@@ -84,7 +86,8 @@ struct HeaderView: View {
         } else {
             VStack {
                 ReloadDataButton(posts: $arrayOfModels, isLoading: $isLoading, message: $message)
-                ListView(posts: $arrayOfModels)
+                ListView(posts: $arrayOfModels, searchName: $searchName)
+                    .searchable(text: $searchName, placement: .navigationBarDrawer(displayMode: .always), prompt: "Поиск по названию")
             }
         }
     }
@@ -99,8 +102,10 @@ struct ReloadDataButton: View {
     
     var body: some View {
         Button("Reload") {
-            Task {
+            let currentTask = Task {
                 do {
+                    guard !Task.isCancelled else { return }
+                    
                     message = nil
                     isLoading = true
                     if let currentURL = url {
@@ -112,18 +117,20 @@ struct ReloadDataButton: View {
                         isLoading = false
                     }
                 } catch let error as NetworkError  {
+                    guard !Task.isCancelled else { return }
+                    
                     switch error {
-                        case .transport(let originalError):
-                        message = "our error - transport"
+                        case .transport:
+                        message = "Couldn't connect to the server. Please try again."
     
                         case .badStatusCode(let code):
-                        message = "our error - badCode - \(code)"
+                        message = "The server couldn't load the posts (HTTP \(code)). Please try again."
     
-                        case .decoding(let originalError):
-                        message = "our error - decoding"
+                        case .decoding:
+                        message = "Couldn't process the server data. Please try again."
                         
                         case .noURL:
-                        message = "our error - we have not URL"
+                        message = "The server address is missing or invalid."
                     }
                 }
                 defer {
@@ -173,8 +180,10 @@ struct InfoViewOfPost: View {
 
 
 struct ViewOfZeroPosts: View {
+    var text: String
+    
     var body: some View {
-        Text("0 posts")
+        Text(text)
             .font(.headline)
             .foregroundStyle(.white)
             .padding(28)
